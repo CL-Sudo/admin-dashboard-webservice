@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit, INestApplication } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
-import { PrismaClient } from '../../generated/prisma/client';
+import { PrismaClient } from '../../generated/prisma';
 import { ConfigService } from '@nestjs/config';
 
 // proper connection + graceful shutdown in dev/prod.
