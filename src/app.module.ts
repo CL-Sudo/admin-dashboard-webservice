@@ -25,10 +25,6 @@ import databaseConfig from './config/database.config';
 
       // make typed config available via registerAs() loaders
       load: [appConfig, authConfig, databaseConfig],
-
-      // In real prod containers you might use "ignoreEnvFile: true"
-      // and only inject env vars via the platform.
-      // ignoreEnvFile: process.env.NODE_ENV === 'production',
     }),
     PrismaModule,
   ],
