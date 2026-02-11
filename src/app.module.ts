@@ -1,10 +1,38 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { ConfigModule } from '@nestjs/config';
+import { validateEnv } from './config/env.validation';
+import { PrismaService } from './prisma/prisma.service';
+import { PrismaModule } from './prisma/prisma.module';
+
+import appConfig from './config/app.config';
+import authConfig from './config/auth.config';
+import databaseConfig from './config/database.config';
 
 @Module({
-  imports: [],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      // load in this order; later can override earlier
+      envFilePath: [`.env.${process.env.NODE_ENV ?? 'development'}`, '.env'],
+      // makes process.env reflect loaded .env (default true, but be explicit if you want)
+      expandVariables: true,
+      // Use .env for local only; in prod inject env vars from platform
+      ignoreEnvFile: process.env.NODE_ENV === 'production',
+      // validate and transform env vars on startup
+      validate: validateEnv,
+
+      // make typed config available via registerAs() loaders
+      load: [appConfig, authConfig, databaseConfig],
+
+      // In real prod containers you might use "ignoreEnvFile: true"
+      // and only inject env vars via the platform.
+      // ignoreEnvFile: process.env.NODE_ENV === 'production',
+    }),
+    PrismaModule,
+  ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, PrismaService],
 })
 export class AppModule {}
