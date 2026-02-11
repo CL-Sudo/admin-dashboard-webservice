@@ -10,10 +10,6 @@ export class PrismaService extends PrismaClient implements OnModuleInit {
   constructor(private readonly config: ConfigService) {
     const databaseUrl = process.env.DATABASE_URL;
 
-    if (!databaseUrl) {
-      throw new Error('DATABASE_URL environment variable is not defined.');
-    }
-
     const pool = new Pool({ connectionString: databaseUrl });
     const adapter = new PrismaPg(pool);
 
