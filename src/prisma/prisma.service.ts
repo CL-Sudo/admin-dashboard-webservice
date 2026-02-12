@@ -18,10 +18,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit {
     // and remove extends PrismaClient constructor issues by keeping it exactly like above.
     super({
       adapter,
-      log:
-        config.get('app.nodeEnv') === 'development'
-          ? ['query', 'error', 'warn']
-          : ['error'],
+      // log:
+      //   config.get('app.nodeEnv') === 'development'
+      //     ? ['query', 'error', 'warn']
+      //     : ['error'],
     });
   }
 

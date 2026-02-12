@@ -140,11 +140,11 @@ export class AuthService {
     });
     const newRefresh = this.signRefreshToken({ sub: userId });
 
-    const newHash = await hashString(newRefresh);
+    const newHashedRefresh = await hashString(newRefresh);
     await this.prisma.refreshToken.create({
       data: {
         userId,
-        tokenHash: newHash,
+        tokenHash: newHashedRefresh,
         expiresAt: nowPlusSeconds(this.refreshTtl),
       },
     });
