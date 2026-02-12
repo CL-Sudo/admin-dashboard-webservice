@@ -11,6 +11,7 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { RolesModule } from './modules/roles/roles.module';
+import { UsersModule } from './modules/users/users.module';
 
 import appConfig from './config/app.config';
 import authConfig from './config/auth.config';
@@ -39,6 +40,7 @@ import databaseConfig from './config/database.config';
     AuditModule,
     DashboardModule,
     RolesModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [AppService, PrismaService],
