@@ -32,7 +32,7 @@ class EnvVars {
 
   @IsString()
   @IsNotEmpty()
-  JWT_SECRET!: string;
+  JWT_ACCESS_SECRET!: string;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

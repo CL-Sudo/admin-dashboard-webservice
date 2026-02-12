@@ -5,6 +5,7 @@ import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env.validation';
 import { PrismaService } from './prisma/prisma.service';
 import { PrismaModule } from './prisma/prisma.module';
+import { AuthModule } from './modules/auth/auth.module';
 
 import appConfig from './config/app.config';
 import authConfig from './config/auth.config';
@@ -27,6 +28,7 @@ import databaseConfig from './config/database.config';
       load: [appConfig, authConfig, databaseConfig],
     }),
     PrismaModule,
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [AppService, PrismaService],
