@@ -6,6 +6,7 @@ import { validateEnv } from './config/env.validation';
 import { PrismaService } from './prisma/prisma.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { ProductsModule } from './modules/products/products.module';
 
 import appConfig from './config/app.config';
 import authConfig from './config/auth.config';
@@ -29,6 +30,7 @@ import databaseConfig from './config/database.config';
     }),
     PrismaModule,
     AuthModule,
+    ProductsModule,
   ],
   controllers: [AppController],
   providers: [AppService, PrismaService],
