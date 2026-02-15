@@ -31,10 +31,12 @@ export class AuditInterceptor implements NestInterceptor {
     return next.handle().pipe(
       tap(async (result) => {
         // Try to infer entityId from common response shapes
-        const entityId = result?.data?.id ?? result?.data?.[0]?.id ?? null;
+        const entityId =
+          result.id ?? result?.data?.id ?? result?.data?.[0]?.id ?? null;
 
         const actorUserId =
           req.user?.sub ??
+          result?.id ??
           result?.user?.id ??
           result?.data?.user?.id ??
           result?.data?.id ??
