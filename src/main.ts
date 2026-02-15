@@ -3,9 +3,26 @@ import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from './prisma/prisma.service';
 import { ValidationPipe } from '@nestjs/common';
+import { createWinstonLogger } from './logger/winston.factory';
+import { WinstonModule } from 'nest-winston';
+import { HttpLoggerInterceptor } from './common/interceptors/http-logger.interceptor';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // const winstonLogger = createWinstonLogger();
+  const nestLogger = WinstonModule.createLogger({
+    instance: createWinstonLogger(),
+  });
+  const app = await NestFactory.create(AppModule, {
+    logger: nestLogger,
+  });
+
+  // If you're behind a proxy / load balancer:
+  // app.set('trust proxy', 1);
+
+  // const logger = app.get(WinstonModule);
+  // const logger = app.get(WINSTON_MODULE_NEST_PROVIDER);
+  // app.useLogger(logger);
+  app.useGlobalInterceptors(new HttpLoggerInterceptor(nestLogger));
 
   app.setGlobalPrefix('api/v1');
 
