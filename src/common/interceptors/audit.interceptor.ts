@@ -26,13 +26,19 @@ export class AuditInterceptor implements NestInterceptor {
     if (!meta) return next.handle();
 
     const req = ctx.switchToHttp().getRequest();
-    const actorUserId: string | null = req.user?.sub ?? null;
+    // const actorUserId: string | null = req.user?.sub ?? null;
 
     return next.handle().pipe(
       tap(async (result) => {
         // Try to infer entityId from common response shapes
-        const entityId =
-          result?.id ?? result?.data?.id ?? result?.data?.[0]?.id ?? null;
+        const entityId = result?.data?.id ?? result?.data?.[0]?.id ?? null;
+
+        const actorUserId =
+          req.user?.sub ??
+          result?.user?.id ??
+          result?.data?.user?.id ??
+          result?.data?.id ??
+          null;
 
         await this.prisma.auditLog.create({
           data: {
