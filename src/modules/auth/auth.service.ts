@@ -93,7 +93,7 @@ export class AuthService {
       data: { lastLoginAt: new Date() },
     });
 
-    return { accessToken, refreshToken };
+    return { accessToken, refreshToken, user: { id: user.id } };
   }
 
   async refresh(dto: RefreshDto) {
