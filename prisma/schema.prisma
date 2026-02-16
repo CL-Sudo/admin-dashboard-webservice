@@ -5,9 +5,10 @@
 // Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
 
 generator client {
-  provider     = "prisma-client-js"
-  output       = "../generated/prisma"
-  moduleFormat = "cjs"
+  provider      = "prisma-client-js"
+  output        = "../generated/prisma"
+  moduleFormat  = "cjs"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -99,7 +100,7 @@ model Category {
 model Product {
   id          String        @id @default(uuid())
   name        String
-  sku         String        @unique
+  sku         String        
   description String?
   priceCents  Int
   currency    String        @default("MYR")
@@ -113,6 +114,7 @@ model Product {
 
   category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
+  @@unique([sku], where: { deletedAt: null })
   @@index([categoryId])
   @@index([status])
   @@index([deletedAt])

@@ -72,7 +72,9 @@ export class ProductsService {
     if (!sku) throw new BadRequestException('SKU required');
 
     // Unique SKU check
-    const exists = await this.prisma.product.findUnique({ where: { sku } });
+    const exists = await this.prisma.product.findFirst({
+      where: { sku, deletedAt: null },
+    });
     if (exists && !exists.deletedAt)
       throw new BadRequestException('SKU already exists');
 
@@ -98,7 +100,9 @@ export class ProductsService {
 
     if (dto.sku) {
       const sku = dto.sku.trim();
-      const other = await this.prisma.product.findUnique({ where: { sku } });
+      const other = await this.prisma.product.findFirst({
+        where: { sku, deletedAt: null },
+      });
       if (other && other.id !== id && !other.deletedAt) {
         throw new BadRequestException('SKU already exists');
       }
