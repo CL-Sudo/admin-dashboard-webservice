@@ -6,6 +6,8 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { hashString } from '../../common/utils/hash';
 import { clampInt, buildMeta } from '../../common/utils/pagination';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
 export class UsersService {
@@ -46,12 +48,98 @@ export class UsersService {
     return { data, meta: buildMeta(page, limit, total) };
   }
 
-  async create(email: string, name: string, password: string) {
+  async create(dto: CreateUserDto) {
+    const { email, name, password, roleName } = dto;
     const exists = await this.prisma.user.findUnique({ where: { email } });
-    if (exists) throw new BadRequestException('Email already exists');
+    if (exists) throw new BadRequestException('Email is not available');
+
+    const role = await this.prisma.role.findUnique({
+      where: { name: roleName },
+    });
+    if (!role) throw new BadRequestException('Role not found');
 
     const passwordHash = await hashString(password);
-    return this.prisma.user.create({ data: { email, name, passwordHash } });
+
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: { email, name, passwordHash },
+      });
+
+      await tx.userRole.upsert({
+        where: { userId_roleId: { userId: user.id, roleId: role.id } },
+        update: {},
+        create: { userId: user.id, roleId: role.id },
+      });
+
+      return tx.user.findUnique({
+        where: { id: user.id },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          status: true,
+          createdAt: true,
+          lastLoginAt: true,
+          roles: { include: { role: true } },
+        },
+      });
+    });
+  }
+
+  async update(id: string, dto: UpdateUserDto) {
+    const { email, name, password, roleName, status } = dto;
+
+    const exists = await this.prisma.user.findUnique({ where: { email } });
+    if (exists && exists.id !== id)
+      throw new BadRequestException('Email is not available');
+
+    const current = await this.prisma.user.findUnique({
+      where: { id },
+      include: { roles: { include: { role: true } } },
+    });
+    if (!current) throw new NotFoundException('User not found');
+
+    let role: any = null;
+    if (roleName) {
+      role = await this.prisma.role.findUnique({
+        where: { name: roleName },
+      });
+      if (!role) throw new BadRequestException('Role not found');
+    }
+
+    const data: any = {};
+    if (email) data.email = email;
+    if (name) data.name = name;
+    if (status) data.status = status;
+    if (password) data.passwordHash = await hashString(password);
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id },
+        data,
+      });
+
+      if (roleName && roleName !== current.roles[0]?.role.name) {
+        await tx.userRole.deleteMany({ where: { userId: id } });
+
+        await tx.userRole.create({
+          data: { userId: id, roleId: role.id },
+        });
+      }
+
+      return tx.user.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          status: true,
+          createdAt: true,
+          lastLoginAt: true,
+          roles: { include: { role: true } },
+        },
+      });
+    });
   }
 
   async setRole(userId: string, roleName: string) {
