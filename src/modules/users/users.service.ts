@@ -18,6 +18,7 @@ export class UsersService {
     const limit = clampInt(q.limit, 20, 1, 100);
 
     const where: any = {};
+    if (q.status) where.status = q.status;
     if (q.search) {
       const s = String(q.search).trim();
       where.OR = [
@@ -25,6 +26,31 @@ export class UsersService {
         { name: { contains: s, mode: 'insensitive' } },
       ];
     }
+
+    const roleConditions: any[] = [
+      {
+        roles: {
+          none: {
+            role: {
+              name: 'ADMIN',
+            },
+          },
+        },
+      },
+    ];
+    if (q.roleName) {
+      roleConditions.push({
+        roles: {
+          some: {
+            role: {
+              name: q.roleName,
+            },
+          },
+        },
+      });
+    }
+
+    where.AND = roleConditions;
 
     const [total, data] = await this.prisma.$transaction([
       this.prisma.user.count({ where }),
