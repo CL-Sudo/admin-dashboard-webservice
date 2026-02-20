@@ -54,6 +54,8 @@ model User {
   roles         UserRole[]
   refreshTokens RefreshToken[]
   auditActor    AuditLog[]     @relation("ActorLogs")
+
+  passwordResetTokens PasswordResetToken[]
 }
 
 model Role {
@@ -134,4 +136,18 @@ model AuditLog {
   @@index([actorUserId])
   @@index([action])
   @@index([createdAt])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
