@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
@@ -9,6 +10,7 @@ import { hashString, verifyHash } from '../../common/utils/hash';
 import { JwtService } from '@nestjs/jwt';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 function nowPlusSeconds(seconds: number): Date {
   return new Date(Date.now() + seconds * 1000);
@@ -167,6 +169,73 @@ export class AuthService {
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    return { success: true };
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    // 1) Find recent/valid tokens (portfolio-friendly approach: scan & bcrypt compare)
+    // In production, you'd store a SHA256 token hash for indexed lookup + use bcrypt for secrets separately.
+    const candidates = await this.prisma.passwordResetToken.findMany({
+      where: {
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+
+    let match: { id: string; userId: string; tokenHash: string } | null = null;
+
+    for (const t of candidates) {
+      const ok = await verifyHash(dto.resetToken, t.tokenHash);
+      if (ok) {
+        match = { id: t.id, userId: t.userId, tokenHash: t.tokenHash };
+        break;
+      }
+    }
+
+    if (!match) throw new BadRequestException('Invalid or expired reset token');
+
+    // 2) Verify user still valid
+    const user = await this.prisma.user.findUnique({
+      where: { id: match.userId },
+    });
+    if (!user || user.status !== 'ACTIVE') {
+      throw new BadRequestException('User not valid for reset');
+    }
+
+    // 3) Update password, mark token used, revoke refresh tokens (force logout)
+    const newHash = await hashString(dto.newPassword);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: match.userId },
+        data: { passwordHash: newHash },
+      });
+
+      await tx.passwordResetToken.update({
+        where: { id: match.id },
+        data: { usedAt: new Date() },
+      });
+
+      await tx.refreshToken.updateMany({
+        where: { userId: match.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: null,
+          action: 'AUTH_PASSWORD_RESET' as any,
+          entityType: 'Auth',
+          entityId: match.userId,
+          metadata: {
+            reason: 'reset_token',
+          },
+        },
+      });
+    });
+
     return { success: true };
   }
 }

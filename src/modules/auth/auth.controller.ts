@@ -13,6 +13,7 @@ import { CurrentUser } from '../../common/decorators/user.decorator';
 import type { RequestUser } from '../../common/decorators/user.decorator';
 import { Audit } from '../../common/decorators/audit.decorator';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 @Controller('auth')
 @UseInterceptors(AuditInterceptor)
@@ -35,5 +36,10 @@ export class AuthController {
   @Audit({ action: 'AUTH_LOGOUT', entityType: 'Auth' })
   logout(@CurrentUser() user: RequestUser) {
     return this.auth.logoutAll(user.sub);
+  }
+
+  @Post('reset-password')
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.auth.resetPassword(dto);
   }
 }
