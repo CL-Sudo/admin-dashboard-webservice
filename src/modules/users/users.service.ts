@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,55 +9,45 @@ import { hashString } from '../../common/utils/hash';
 import { clampInt, buildMeta } from '../../common/utils/pagination';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { ListUsersQuery } from './dto/list-users.query';
+import * as crypto from 'crypto';
+
+function normalizeEmail(email: string) {
+  return email.trim().toLowerCase();
+}
 
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(q: any) {
+  async list(q: ListUsersQuery) {
     const page = clampInt(q.page, 1, 1, 10_000);
     const limit = clampInt(q.limit, 20, 1, 100);
+    const sort = q.sort ?? 'createdAt';
+    const order = q.order ?? 'desc';
 
     const where: any = {};
+
     if (q.status) where.status = q.status;
-    if (q.search) {
-      const s = String(q.search).trim();
+
+    if (q.search?.trim()) {
+      const s = q.search.trim();
       where.OR = [
         { email: { contains: s, mode: 'insensitive' } },
         { name: { contains: s, mode: 'insensitive' } },
       ];
     }
 
-    const roleConditions: any[] = [
-      {
-        roles: {
-          none: {
-            role: {
-              name: 'ADMIN',
-            },
-          },
-        },
-      },
-    ];
-    if (q.roleName) {
-      roleConditions.push({
-        roles: {
-          some: {
-            role: {
-              name: q.roleName,
-            },
-          },
-        },
-      });
+    if (q.role) {
+      // Filter users by role name
+      where.roles = { some: { role: { name: q.role } } };
     }
-
-    where.AND = roleConditions;
 
     const [total, data] = await this.prisma.$transaction([
       this.prisma.user.count({ where }),
       this.prisma.user.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: { [sort]: order },
         skip: (page - 1) * limit,
         take: limit,
         select: {
@@ -65,124 +56,247 @@ export class UsersService {
           name: true,
           status: true,
           createdAt: true,
+          updatedAt: true,
           lastLoginAt: true,
           roles: { include: { role: true } },
         },
       }),
     ]);
 
-    return { data, meta: buildMeta(page, limit, total) };
+    const mapped = data.map((u) => ({
+      ...u,
+      roles: u.roles.map((r) => r.role.name),
+    }));
+
+    return { data: mapped, meta: buildMeta(page, limit, total) };
   }
 
-  async create(dto: CreateUserDto) {
-    const { email, name, password, roleName } = dto;
+  async get(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        lastLoginAt: true,
+        roles: { include: { role: true } },
+      },
+    });
+
+    if (!user) throw new NotFoundException('User not found');
+
+    return {
+      ...user,
+      roles: user.roles.map((r) => r.role.name),
+    };
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  async create(dto: CreateUserDto, actorUserId: string) {
+    const email = normalizeEmail(dto.email);
+    const name = dto.name.trim();
+
     const exists = await this.prisma.user.findUnique({ where: { email } });
-    if (exists) throw new BadRequestException('Email is not available');
+    if (exists) throw new BadRequestException('Email already exists');
 
-    const role = await this.prisma.role.findUnique({
-      where: { name: roleName },
+    // For portfolio: allow initial password. For enterprise: use password reset flow.
+    const initialPassword = dto.initialPassword ?? 'ChangeMe123!';
+    const passwordHash = await hashString(initialPassword);
+
+    const user = await this.prisma.user.create({
+      data: {
+        email,
+        name,
+        passwordHash,
+        status: 'ACTIVE',
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        status: true,
+        createdAt: true,
+      },
     });
-    if (!role) throw new BadRequestException('Role not found');
 
-    const passwordHash = await hashString(password);
+    // Assign roles: default VIEWER
+    const roleNames: Array<'ADMIN' | 'STAFF' | 'VIEWER'> = dto.roles?.length
+      ? dto.roles
+      : ['VIEWER'];
+    await this.replaceRoles(user.id, roleNames);
 
-    return this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: { email, name, passwordHash },
-      });
-
-      await tx.userRole.upsert({
-        where: { userId_roleId: { userId: user.id, roleId: role.id } },
-        update: {},
-        create: { userId: user.id, roleId: role.id },
-      });
-
-      return tx.user.findUnique({
-        where: { id: user.id },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          status: true,
-          createdAt: true,
-          lastLoginAt: true,
-          roles: { include: { role: true } },
-        },
-      });
-    });
+    // Return safe shape
+    const fresh = await this.get(user.id);
+    return {
+      ...fresh,
+      // In real enterprise: do not return initial password. Here, you can omit it.
+      // initialPassword,
+    };
   }
 
   async update(id: string, dto: UpdateUserDto) {
-    const { email, name, password, roleName, status } = dto;
-
-    const exists = await this.prisma.user.findUnique({ where: { email } });
-    if (exists && exists.id !== id)
-      throw new BadRequestException('Email is not available');
-
-    const current = await this.prisma.user.findUnique({
-      where: { id },
-      include: { roles: { include: { role: true } } },
-    });
+    const current = await this.prisma.user.findUnique({ where: { id } });
     if (!current) throw new NotFoundException('User not found');
 
-    let role: any = null;
-    if (roleName) {
-      role = await this.prisma.role.findUnique({
-        where: { name: roleName },
-      });
-      if (!role) throw new BadRequestException('Role not found');
+    const data: any = {};
+
+    if (dto.name !== undefined) data.name = dto.name.trim();
+
+    if (dto.email !== undefined) {
+      const email = normalizeEmail(dto.email);
+      const exists = await this.prisma.user.findUnique({ where: { email } });
+      if (exists && exists.id !== id)
+        throw new BadRequestException('Email already exists');
+      data.email = email;
     }
 
-    const data: any = {};
-    if (email) data.email = email;
-    if (name) data.name = name;
-    if (status) data.status = status;
-    if (password) data.passwordHash = await hashString(password);
+    await this.prisma.user.update({ where: { id }, data });
+    return this.get(id);
+  }
 
-    return this.prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id },
-        data,
-      });
+  async setStatus(
+    targetUserId: string,
+    status: 'ACTIVE' | 'DISABLED',
+    actorUserId: string,
+  ) {
+    const target = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+    });
+    if (!target) throw new NotFoundException('User not found');
 
-      if (roleName && roleName !== current.roles[0]?.role.name) {
-        await tx.userRole.deleteMany({ where: { userId: id } });
+    // Rule 1: no self-lockout
+    if (targetUserId === actorUserId && status === 'DISABLED') {
+      throw new ForbiddenException('You cannot disable your own account');
+    }
 
-        await tx.userRole.create({
-          data: { userId: id, roleId: role.id },
-        });
+    // Rule 2: must keep at least one ACTIVE admin
+    // If disabling an active admin, ensure there will remain another active admin.
+    if (target.status === 'ACTIVE' && status === 'DISABLED') {
+      const isTargetAdmin = await this.isUserAdmin(targetUserId);
+      if (isTargetAdmin) {
+        const activeAdmins = await this.countActiveAdmins();
+        if (activeAdmins <= 1) {
+          throw new ForbiddenException('Cannot disable the last active ADMIN');
+        }
       }
+    }
 
-      return tx.user.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          status: true,
-          createdAt: true,
-          lastLoginAt: true,
-          roles: { include: { role: true } },
-        },
+    await this.prisma.user.update({
+      where: { id: targetUserId },
+      data: { status },
+    });
+
+    return this.get(targetUserId);
+  }
+
+  async setRoles(
+    targetUserId: string,
+    roles: Array<'ADMIN' | 'STAFF' | 'VIEWER'>,
+    actorUserId: string,
+  ) {
+    const target = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+    });
+    if (!target) throw new NotFoundException('User not found');
+
+    if (!roles.length) throw new BadRequestException('roles cannot be empty');
+
+    // Rule: must keep at least one ACTIVE admin
+    const targetIsAdminNow = await this.isUserAdmin(targetUserId);
+    const willBeAdmin = roles.includes('ADMIN');
+
+    if (target.status === 'ACTIVE' && targetIsAdminNow && !willBeAdmin) {
+      const activeAdmins = await this.countActiveAdmins();
+      if (activeAdmins <= 1) {
+        throw new ForbiddenException(
+          'Cannot remove ADMIN from the last active ADMIN',
+        );
+      }
+    }
+
+    // Optional: prevent removing your own ADMIN if you are the last admin (covered above)
+    // Optional: self-demotion guard (some systems prevent) — keep for enterprise strictness:
+    if (targetUserId === actorUserId && targetIsAdminNow && !willBeAdmin) {
+      const activeAdmins = await this.countActiveAdmins();
+      if (activeAdmins <= 1) {
+        throw new ForbiddenException(
+          'You cannot remove your own ADMIN role as the last active ADMIN',
+        );
+      }
+    }
+
+    await this.replaceRoles(targetUserId, roles);
+    return this.get(targetUserId);
+  }
+
+  // Admin-triggered password reset request:
+  // Store hash(token), return token ONLY in non-production for demo.
+  async requestPasswordReset(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = await hashString(rawToken);
+
+    const expiresMinutes = 30;
+    const expiresAt = new Date(Date.now() + expiresMinutes * 60 * 1000);
+
+    await this.prisma.passwordResetToken.create({
+      data: {
+        userId,
+        tokenHash,
+        expiresAt,
+      },
+    });
+
+    // Enterprise: send email. Portfolio: return token only in dev.
+    if (process.env.NODE_ENV !== 'production') {
+      return { success: true, resetToken: rawToken, expiresAt };
+    }
+    return { success: true };
+  }
+
+  // --- helpers ---
+
+  private async replaceRoles(
+    userId: string,
+    roleNames: Array<'ADMIN' | 'STAFF' | 'VIEWER'>,
+  ) {
+    // Ensure roles exist
+    const roles = await this.prisma.role.findMany({
+      where: { name: { in: roleNames as any } },
+    });
+
+    if (roles.length !== roleNames.length) {
+      throw new BadRequestException('One or more roles do not exist');
+    }
+
+    // Replace set: delete then create
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userRole.deleteMany({ where: { userId } });
+      await tx.userRole.createMany({
+        data: roles.map((r) => ({ userId, roleId: r.id })),
       });
     });
   }
 
-  async setRole(userId: string, roleName: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
-
-    const role = await this.prisma.role.findUnique({
-      where: { name: roleName },
+  private async isUserAdmin(userId: string) {
+    const row = await this.prisma.userRole.findFirst({
+      where: { userId, role: { name: 'ADMIN' } },
+      select: { userId: true },
     });
-    if (!role) throw new BadRequestException('Role not found');
+    return !!row;
+  }
 
-    await this.prisma.userRole.upsert({
-      where: { userId_roleId: { userId, roleId: role.id } },
-      update: {},
-      create: { userId, roleId: role.id },
+  private async countActiveAdmins() {
+    return this.prisma.user.count({
+      where: {
+        status: 'ACTIVE',
+        roles: { some: { role: { name: 'ADMIN' } } },
+      },
     });
-
-    return { success: true };
   }
 }

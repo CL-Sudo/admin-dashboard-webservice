@@ -1,33 +1,28 @@
 import {
+  ArrayMaxSize,
+  IsArray,
+  IsEmail,
+  IsOptional,
   IsString,
   MinLength,
-  IsEmail,
-  IsNotEmpty,
-  IsEnum,
 } from 'class-validator';
-import { UserStatus } from '../../../../generated/prisma/client';
 
 export class CreateUserDto {
-  @IsString()
-  @MinLength(2)
-  @IsNotEmpty()
-  name!: string;
-
   @IsEmail()
-  @IsNotEmpty()
   email!: string;
 
   @IsString()
-  @IsNotEmpty()
-  @MinLength(6)
-  password!: string;
+  @MinLength(2)
+  name!: string;
 
-  @IsNotEmpty()
-  @IsEnum(UserStatus)
-  status!: UserStatus;
-
+  // Optional: set initial password (for demo). In enterprise, prefer password reset flow.
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  @IsEnum(['STAFF', 'VIEWER'] as const)
-  roleName!: 'STAFF' | 'VIEWER';
+  @MinLength(6)
+  initialPassword?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(3)
+  roles?: Array<'ADMIN' | 'STAFF' | 'VIEWER'>;
 }
