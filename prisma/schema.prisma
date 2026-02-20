@@ -5,9 +5,9 @@
 // Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
 
 generator client {
-  provider      = "prisma-client-js"
-  output        = "../generated/prisma"
-  moduleFormat  = "cjs"
+  provider        = "prisma-client-js"
+  output          = "../generated/prisma"
+  moduleFormat    = "cjs"
   previewFeatures = ["partialIndexes"]
 }
 
@@ -32,6 +32,8 @@ enum AuditAction {
   USER_CREATE
   USER_UPDATE
   USER_STATUS_CHANGE
+  USER_ROLE_CHANGE
+  USER_PASSWORD_RESET_REQUEST
   PRODUCT_CREATE
   PRODUCT_UPDATE
   PRODUCT_STATUS_CHANGE
@@ -102,7 +104,7 @@ model Category {
 model Product {
   id          String        @id @default(uuid())
   name        String
-  sku         String        
+  sku         String
   description String?
   priceCents  Int
   currency    String        @default("MYR")
@@ -116,7 +118,7 @@ model Product {
 
   category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
-  @@unique([sku], where: { deletedAt: null })
+  @@index([sku])
   @@index([categoryId])
   @@index([status])
   @@index([deletedAt])
@@ -139,12 +141,12 @@ model AuditLog {
 }
 
 model PasswordResetToken {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
   tokenHash String
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
