@@ -17,6 +17,8 @@ import appConfig from './config/app.config';
 import authConfig from './config/auth.config';
 import databaseConfig from './config/database.config';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
+import { MailModule } from './modules/mail/mail.module';
+import { mailConfig } from './config/mail.config';
 
 @Module({
   imports: [
@@ -32,7 +34,7 @@ import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
       validate: validateEnv,
 
       // make typed config available via registerAs() loaders
-      load: [appConfig, authConfig, databaseConfig],
+      load: [appConfig, authConfig, databaseConfig, mailConfig],
     }),
     PrismaModule,
     AuthModule,
@@ -42,6 +44,7 @@ import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
     DashboardModule,
     RolesModule,
     UsersModule,
+    MailModule,
   ],
   controllers: [AppController],
   providers: [AppService, PrismaService],

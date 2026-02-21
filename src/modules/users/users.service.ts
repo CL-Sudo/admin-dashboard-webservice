@@ -11,6 +11,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ListUsersQuery } from './dto/list-users.query';
 import * as crypto from 'crypto';
+import { MailService } from '../mail/mail.service';
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
@@ -18,7 +19,10 @@ function normalizeEmail(email: string) {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
 
   async list(q: ListUsersQuery) {
     const page = clampInt(q.page, 1, 1, 10_000);
@@ -252,10 +256,17 @@ export class UsersService {
       },
     });
 
+    await this.mailService.send({
+      to: user.email,
+      subject: 'Password Reset Request',
+      text: `You requested a password reset. Use the following token to reset your password. This token expires in ${expiresMinutes} minutes.\n\nToken: ${rawToken}`,
+    });
+
     // Enterprise: send email. Portfolio: return token only in dev.
     if (process.env.NODE_ENV !== 'production') {
       return { success: true, resetToken: rawToken, expiresAt };
     }
+
     return { success: true };
   }
 
