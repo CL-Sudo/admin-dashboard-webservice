@@ -1,98 +1,162 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Admin Dashboard Webservice
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend API for an admin dashboard built with NestJS and Prisma.
+It handles authentication, role-based access, user management, products, categories, audit logs, dashboard analytics, and email notifications.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Tech Stack
 
-## Description
+- `NestJS` (TypeScript)
+- `Prisma` + PostgreSQL
+- `JWT` auth (access + refresh)
+- `Supabase Storage` (product images)
+- `Winston` logging
+- `Jest` unit/e2e tests
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Features
 
-## Project setup
+- JWT login, refresh, logout, and password reset
+- Role-based authorization (`ADMIN`, `STAFF`, `VIEWER`)
+- User CRUD with role/status safeguards (prevent removing last active admin)
+- Product CRUD with soft delete and image upload/commit/remove flow
+- Category management
+- Audit logs and dashboard metrics endpoints
+- Request ID middleware and structured HTTP logging
 
-```bash
-$ yarn install
-```
+## Quick Start
 
-## Compile and run the project
+### 1) Install dependencies
 
 ```bash
-# development
-$ yarn run start
-
-# watch mode
-$ yarn run start:dev
-
-# production mode
-$ yarn run start:prod
+yarn install
 ```
 
-## Run tests
+### 2) Configure environment
+
+Copy `.env.example` to `.env` and update values:
 
 ```bash
-# unit tests
-$ yarn run test
-
-# e2e tests
-$ yarn run test:e2e
-
-# test coverage
-$ yarn run test:cov
+NODE_ENV=development
+PORT=3000
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/admin_dashboard
+JWT_ACCESS_SECRET=replace-with-strong-secret
+JWT_REFRESH_SECRET=replace-with-another-strong-secret
+JWT_ACCESS_TTL_SECONDS=900
+JWT_REFRESH_TTL_SECONDS=604800
+MAIL_FROM=Admin Dashboard <no-reply@admin.local>
+MAIL_HOST=localhost
+MAIL_PORT=1025
+MAIL_USER=
+MAIL_PASS=
+MAIL_SECURE=false
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+SUPABASE_STORAGE_BUCKET=product-images
+SUPABASE_BUCKET_PUBLIC=true
+ADMIN_SEED_EMAIL=admin@example.com
+ADMIN_SEED_PASSWORD=ChangeMe123!
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### 3) Generate Prisma client and run migrations
 
 ```bash
-$ yarn install -g @nestjs/mau
-$ mau deploy
+npx prisma generate
+npx prisma migrate deploy
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+For local development, you can use:
 
-## Resources
+```bash
+npx prisma migrate dev
+```
 
-Check out a few resources that may come in handy when working with NestJS:
+### 4) Seed roles and admin user
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+```bash
+yarn seed
+```
 
-## Support
+### 5) Run the API
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```bash
+yarn start:dev
+```
 
-## Stay in touch
+Base URL: `http://localhost:3000`
+API prefix: `/api/v1`
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+## Scripts
 
-## License
+- `yarn start` - start app
+- `yarn start:dev` - start in watch mode
+- `yarn build` - compile app
+- `yarn start:prod` - run compiled app
+- `yarn lint` - lint files
+- `yarn test` - unit tests
+- `yarn test:e2e` - e2e tests
+- `yarn test:cov` - coverage
+- `yarn seed` - seed roles/admin
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+## API Overview
+
+All routes are prefixed with `/api/v1`.
+
+- `POST /auth/login`
+- `POST /auth/refresh`
+- `POST /auth/logout`
+- `POST /auth/reset-password`
+- `GET /users`
+- `GET /users/:id`
+- `POST /users`
+- `PATCH /users/:id`
+- `PATCH /users/:id/status`
+- `PATCH /users/:id/roles`
+- `POST /users/:id/password-reset`
+- `GET /products`
+- `GET /products/:id`
+- `POST /products`
+- `PATCH /products/:id`
+- `DELETE /products/:id`
+- `POST /products/image-upload-url`
+- `POST /products/:id/image/commit`
+- `POST /products/:id/image/remove`
+- `GET /categories`
+- `POST /categories`
+- `PATCH /categories/:id`
+- `DELETE /categories/:id`
+- `GET /audit`
+- `GET /dashboard/metrics`
+- `GET /dashboard/activity`
+- `GET /dashboard/kpis`
+- `GET /dashboard/audit-trend`
+- `GET /dashboard/audit-breakdown`
+- `GET /dashboard/product-status`
+- `GET /dashboard/category-coverage`
+- `GET /dashboard/needs-attention`
+- `POST /mail/test`
+
+## Project Structure
+
+```text
+src/
+  common/        # decorators, guards, middleware, interceptors, utils
+  config/        # env-driven app/auth/db/mail/supabase config
+  integrations/  # third-party integrations (Supabase)
+  logger/        # Winston logger setup
+  modules/       # feature modules (auth, users, products, etc.)
+  prisma/        # Prisma service/module
+prisma/
+  schema.prisma
+  migrations/
+  seed.ts
+```
+
+## Documentation
+
+- Architecture: `docs/ARCHITECTURE.md`
+
+## Tradeoffs and Future Improvements
+
+- Current auth token lookup uses bcrypt compare over recent token candidates (portfolio-friendly). A production setup should add indexed lookup strategy.
+- Add OpenAPI/Swagger docs and request/response examples.
+- Add Docker Compose for one-command local startup.
+- Expand integration tests for auth and image upload flows.
