@@ -110,7 +110,10 @@ model Product {
   priceCents  Int
   currency    String        @default("MYR")
   status      ProductStatus @default(ACTIVE)
+  
   imageUrl    String?
+  imagePath   String?
+  
   categoryId  String?
 
   createdAt DateTime  @default(now())

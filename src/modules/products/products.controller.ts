@@ -18,6 +18,9 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { Audit } from '../../common/decorators/audit.decorator';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor';
+import { CreateProductImageUploadDto } from './dto/create-product-image-upload.dto';
+import { CommitProductImageDto } from './dto/commit-product-image.dto';
+import { RemoveProductImageDto } from './dto/remove-product-image.dto';
 
 @Controller('products')
 @UseGuards(JwtGuard, RolesGuard)
@@ -56,5 +59,23 @@ export class ProductsController {
   @Audit({ action: 'PRODUCT_DELETE', entityType: 'Product' })
   remove(@Param('id') id: string) {
     return this.products.softDelete(id);
+  }
+
+  @Post('image-upload-url')
+  @Roles('ADMIN', 'STAFF')
+  createImageUploadUrl(@Body() dto: CreateProductImageUploadDto) {
+    return this.products.createImageUploadUrl(dto);
+  }
+
+  @Post(':id/image/commit')
+  @Roles('ADMIN', 'STAFF')
+  commitImage(@Param('id') id: string, @Body() dto: CommitProductImageDto) {
+    return this.products.commitImage(id, dto);
+  }
+
+  @Post(':id/image/remove')
+  @Roles('ADMIN', 'STAFF')
+  removeImage(@Param('id') id: string, @Body() dto: RemoveProductImageDto) {
+    return this.products.removeImage(id, dto);
   }
 }

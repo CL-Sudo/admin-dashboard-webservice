@@ -39,6 +39,10 @@ export class CreateProductDto {
   imageUrl?: string;
 
   @IsOptional()
+  @IsString()
+  imagePath?: string;
+
+  @IsOptional()
   @IsUUID()
   categoryId?: string;
 }

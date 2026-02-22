@@ -19,6 +19,8 @@ import databaseConfig from './config/database.config';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { MailModule } from './modules/mail/mail.module';
 import { mailConfig } from './config/mail.config';
+import { SupabaseModule } from './integrations/supabase/supabase.module';
+import { supabaseConfig } from './config/supabase.config';
 
 @Module({
   imports: [
@@ -34,7 +36,7 @@ import { mailConfig } from './config/mail.config';
       validate: validateEnv,
 
       // make typed config available via registerAs() loaders
-      load: [appConfig, authConfig, databaseConfig, mailConfig],
+      load: [appConfig, authConfig, databaseConfig, mailConfig, supabaseConfig],
     }),
     PrismaModule,
     AuthModule,
@@ -45,6 +47,7 @@ import { mailConfig } from './config/mail.config';
     RolesModule,
     UsersModule,
     MailModule,
+    SupabaseModule,
   ],
   controllers: [AppController],
   providers: [AppService, PrismaService],
