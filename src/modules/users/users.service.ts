@@ -264,7 +264,7 @@ export class UsersService {
 
     // Enterprise: send email. Portfolio: return token only in dev.
     if (process.env.NODE_ENV !== 'production') {
-      return { success: true, resetToken: rawToken, expiresAt };
+      return { success: true, resetToken: rawToken, expiresAt, id: userId };
     }
 
     return { success: true };
