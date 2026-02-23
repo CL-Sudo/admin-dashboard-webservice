@@ -1,23 +1,25 @@
 services:
   - type: web
-    name: admin-dashboard-api
+    name: admin-dashboard-api-staging
     runtime: docker
     dockerfilePath: ./Dockerfile
     plan: starter
-    healthCheckPath: /health
+    healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
-        value: production
+        value: staging
       - key: PORT
         value: 3000
       - key: RUN_MIGRATIONS
-        value: "true"
+        value: 'true'
+      - key: RUN_SEED
+        value: 'false'
       - key: DATABASE_URL
         fromDatabase:
-          name: admin-dashboard-db
+          name: admin-dashboard-db-staging
           property: connectionString
 
 databases:
-  - name: admin-dashboard-db
+  - name: admin-dashboard-db-staging
     plan: starter
-    postgresMajorVersion: "16"
+    postgresMajorVersion: '18'

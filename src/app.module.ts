@@ -31,7 +31,9 @@ import { supabaseConfig } from './config/supabase.config';
       // makes process.env reflect loaded .env (default true, but be explicit if you want)
       expandVariables: true,
       // Use .env for local only; in prod inject env vars from platform
-      ignoreEnvFile: process.env.NODE_ENV === 'production',
+      ignoreEnvFile: ['production', 'staging'].includes(
+        process.env.NODE_ENV ?? '',
+      ),
       // validate and transform env vars on startup
       validate: validateEnv,
 

@@ -190,13 +190,32 @@ Services:
 - Postgres: `localhost:5432`
 - MailHog UI: `http://localhost:8025`
 
-### Production-like run
+### Staging (local, production-like)
 
 ```bash
-docker compose -f docker-compose.prod.yml up --build
+docker compose -f docker-compose.staging.yml up --build
+# or
+yarn staging:up
+# or (run in background)
+yarn staging:up:detached
 ```
 
-This runs Postgres, applies Prisma migrations once, then starts the API.
+This staging stack runs Postgres, applies Prisma migrations once, then starts the API.
+It reads app variables from `.env.staging`.
+
+### Render staging deployment
+
+1. Push this repo and create a Blueprint service in Render using `render.yaml`.
+2. Render provisions:
+- Web service: `admin-dashboard-api-staging`
+- Postgres database: `admin-dashboard-db-staging`
+3. Configure the remaining environment variables in Render dashboard (JWT, mail, Supabase, optional seed credentials).
+4. Deploy. Health check endpoint is:
+- `GET /api/v1/health`
+
+Container startup behavior:
+- `RUN_MIGRATIONS=true` runs `prisma migrate deploy` before app boot.
+- `RUN_SEED=true` runs `prisma db seed` once at startup.
 
 ### Useful commands
 
@@ -211,6 +230,16 @@ docker compose -f docker-compose.dev.yml down -v
 # or
 yarn dev:reset
 
-# run seed manually (prod image flow)
-docker compose -f docker-compose.prod.yml run --rm migrate sh -c "yarn seed"
+# stop staging stack
+docker compose -f docker-compose.staging.yml down
+# or
+yarn staging:down
+
+# reset staging DB volume
+docker compose -f docker-compose.staging.yml down -v
+# or
+yarn staging:reset
+
+# run seed manually in staging stack
+docker compose -f docker-compose.staging.yml run --rm migrate sh -c "yarn prisma db seed"
 ```

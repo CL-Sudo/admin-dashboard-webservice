@@ -12,15 +12,11 @@ COPY . .
 RUN yarn prisma generate
 RUN yarn build
 
-FROM base AS prod-deps
-COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile --production=true && yarn cache clean
-
 FROM base AS runner
 ENV NODE_ENV=production
 WORKDIR /app
 
-COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/prisma.config.ts ./prisma.config.ts
 COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
@@ -30,4 +26,4 @@ COPY --from=build /app/prisma ./prisma
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "set -e; if [ \"${RUN_MIGRATIONS:-true}\" = \"true\" ]; then yarn prisma migrate deploy; fi; if [ \"${RUN_SEED:-false}\" = \"true\" ]; then node dist/prisma/seed.js; fi; node dist/src/main.js"]
+CMD ["sh", "-c", "set -e; if [ \"${RUN_MIGRATIONS:-true}\" = \"true\" ]; then yarn prisma migrate deploy; fi; if [ \"${RUN_SEED:-false}\" = \"true\" ]; then yarn prisma db seed; fi; node dist/src/main.js"]

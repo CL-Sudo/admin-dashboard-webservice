@@ -1,13 +1,13 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-admin_dashboard}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test:
         [
@@ -23,9 +23,9 @@ services:
       context: .
       target: build
     env_file:
-      - .env
+      - .env.staging
     environment:
-      NODE_ENV: production
+      NODE_ENV: staging
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-admin_dashboard}
     depends_on:
       db:
@@ -38,9 +38,9 @@ services:
       context: .
     restart: unless-stopped
     env_file:
-      - .env
+      - .env.staging
     environment:
-      NODE_ENV: production
+      NODE_ENV: staging
       RUN_MIGRATIONS: "false"
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-admin_dashboard}
       PORT: 3000
