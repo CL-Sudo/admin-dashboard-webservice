@@ -1,6 +1,6 @@
 import 'dotenv/config';
-import { PrismaClient } from '../generated/prisma';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
 import { hashString } from '../src/common/utils/hash';
 
