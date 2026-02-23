@@ -56,6 +56,6 @@ import { supabaseConfig } from './config/supabase.config';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RequestIdMiddleware).forRoutes('*');
+    consumer.apply(RequestIdMiddleware).forRoutes('/{*path}');
   }
 }
