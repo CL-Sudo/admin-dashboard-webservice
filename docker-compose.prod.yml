@@ -1,17 +1,19 @@
 services:
   db:
     image: postgres:16-alpine
-    container_name: admin-dashboard-db-prod
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: admin_dashboard
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-admin_dashboard}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d admin_dashboard"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-admin_dashboard}",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -23,22 +25,25 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/admin_dashboard
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-admin_dashboard}
     depends_on:
       db:
         condition: service_healthy
-    command: sh -c "yarn prisma migrate deploy"
+    command: ["sh", "-c", "yarn prisma migrate deploy"]
     restart: "no"
 
   api:
     build:
       context: .
-    container_name: admin-dashboard-api
+    restart: unless-stopped
     env_file:
       - .env
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/admin_dashboard
+      RUN_MIGRATIONS: "false"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-admin_dashboard}
+      PORT: 3000
     ports:
       - "3000:3000"
     depends_on:
