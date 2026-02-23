@@ -1,0 +1,71 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: admin-dashboard-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: admin_dashboard
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d admin_dashboard"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mail:
+    image: mailhog/mailhog:v1.0.1
+    container_name: admin-dashboard-mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  init:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: admin-dashboard-init-dev
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/admin_dashboard
+      MAIL_HOST: mail
+      MAIL_PORT: 1025
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "yarn prisma generate && yarn prisma migrate deploy && yarn seed"
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: admin-dashboard-api-dev
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/admin_dashboard
+      MAIL_HOST: mail
+      MAIL_PORT: 1025
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: 300
+      WATCHPACK_POLLING: "true"
+      TSC_WATCHDIRECTORY: FixedPollingInterval
+      TSC_WATCHFILE: FixedPollingInterval
+    ports:
+      - "3000:3000"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    command: yarn start:dev
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+
+volumes:
+  pgdata:
+  node_modules:

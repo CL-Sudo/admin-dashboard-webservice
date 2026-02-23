@@ -158,5 +158,59 @@ prisma/
 
 - Current auth token lookup uses bcrypt compare over recent token candidates (portfolio-friendly). A production setup should add indexed lookup strategy.
 - Add OpenAPI/Swagger docs and request/response examples.
-- Add Docker Compose for one-command local startup.
 - Expand integration tests for auth and image upload flows.
+
+## Docker
+
+### Development (hot reload)
+
+1. Copy env and keep container-safe hosts:
+
+```bash
+cp .env.example .env
+```
+
+For Docker compose, database and mail host are injected automatically.
+
+2. Start dev stack:
+
+```bash
+docker compose -f docker-compose.dev.yml up --build
+# or
+yarn dev:up
+# or (run in background)
+yarn dev:up:detached
+```
+
+The dev stack runs an `init` job once (`prisma generate`, migrations, seed), then starts the API in watch mode.
+
+Services:
+
+- API: `http://localhost:3000`
+- Postgres: `localhost:5432`
+- MailHog UI: `http://localhost:8025`
+
+### Production-like run
+
+```bash
+docker compose -f docker-compose.prod.yml up --build
+```
+
+This runs Postgres, applies Prisma migrations once, then starts the API.
+
+### Useful commands
+
+```bash
+# stop and remove containers
+docker compose -f docker-compose.dev.yml down
+# or
+yarn dev:down
+
+# stop and remove containers + volumes (reset DB)
+docker compose -f docker-compose.dev.yml down -v
+# or
+yarn dev:reset
+
+# run seed manually (prod image flow)
+docker compose -f docker-compose.prod.yml run --rm migrate sh -c "yarn seed"
+```
