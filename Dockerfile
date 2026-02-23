@@ -30,4 +30,4 @@ COPY --from=build /app/prisma ./prisma
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "if [ \"${RUN_MIGRATIONS:-true}\" = \"true\" ]; then yarn prisma migrate deploy; fi && node dist/src/main.js"]
+CMD ["sh", "-c", "set -e; if [ \"${RUN_MIGRATIONS:-true}\" = \"true\" ]; then yarn prisma migrate deploy; fi; if [ \"${RUN_SEED:-false}\" = \"true\" ]; then node dist/prisma/seed.js; fi; node dist/src/main.js"]
