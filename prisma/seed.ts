@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
-import { hashString } from '../src/common/utils/hash';
+import { bcryptHash } from '../src/common/utils/hash';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL not set');
@@ -35,7 +35,7 @@ async function main() {
       data: {
         email,
         name: 'Admin',
-        passwordHash: await hashString(pass),
+        passwordHash: await bcryptHash(pass),
       },
     }));
 

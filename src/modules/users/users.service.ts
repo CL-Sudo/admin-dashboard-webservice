@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { hashString } from '../../common/utils/hash';
+import { bcryptHash } from '../../common/utils/hash';
 import { clampInt, buildMeta } from '../../common/utils/pagination';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -108,7 +108,7 @@ export class UsersService {
 
     // For portfolio: allow initial password. For enterprise: use password reset flow.
     const initialPassword = dto.initialPassword ?? 'ChangeMe123!';
-    const passwordHash = await hashString(initialPassword);
+    const passwordHash = await bcryptHash(initialPassword);
 
     const user = await this.prisma.user.create({
       data: {
@@ -243,7 +243,7 @@ export class UsersService {
     if (!user) throw new NotFoundException('User not found');
 
     const rawToken = crypto.randomBytes(32).toString('hex');
-    const tokenHash = await hashString(rawToken);
+    const tokenHash = await bcryptHash(rawToken);
 
     const expiresMinutes = 30;
     const expiresAt = new Date(Date.now() + expiresMinutes * 60 * 1000);

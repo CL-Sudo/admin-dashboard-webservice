@@ -6,11 +6,17 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
-import { hashString, verifyHash } from '../../common/utils/hash';
+import {
+  bcryptHash,
+  sha256Hash,
+  verifyBcryptHash,
+  verifysha256Hash,
+} from '../../common/utils/hash';
 import { JwtService } from '@nestjs/jwt';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { randomUUID } from 'crypto';
 
 function nowPlusSeconds(seconds: number): Date {
   return new Date(Date.now() + seconds * 1000);
@@ -53,7 +59,7 @@ export class AuthService {
     });
   }
 
-  private signRefreshToken(payload: { sub: string }) {
+  private signRefreshToken(payload: { sub: string; jti: string }) {
     return this.jwt.sign(payload, {
       secret: this.refreshSecret,
       expiresIn: this.refreshTtl,
@@ -68,7 +74,7 @@ export class AuthService {
 
     if (user.status !== 'ACTIVE') throw new ForbiddenException('User disabled');
 
-    const ok = await verifyHash(dto.password, user.passwordHash);
+    const ok = await verifyBcryptHash(dto.password, user.passwordHash);
     if (!ok) throw new UnauthorizedException('Invalid credentials');
 
     const roles = await this.buildRoles(user.id);
@@ -78,21 +84,33 @@ export class AuthService {
       email: user.email,
       roles,
     });
-    const refreshToken = this.signRefreshToken({ sub: user.id });
-
-    // store hashed refresh token
-    const tokenHash = await hashString(refreshToken);
-    await this.prisma.refreshToken.create({
-      data: {
-        userId: user.id,
-        tokenHash,
-        expiresAt: nowPlusSeconds(this.refreshTtl),
-      },
+    const refreshToken = this.signRefreshToken({
+      sub: user.id,
+      jti: randomUUID(),
     });
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { lastLoginAt: new Date() },
+    await this.prisma.$transaction(async (tx) => {
+      //
+
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+
+      // store hashed refresh token
+      const tokenHash = sha256Hash(refreshToken);
+      await tx.refreshToken.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          expiresAt: nowPlusSeconds(this.refreshTtl),
+        },
+      });
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+      });
     });
 
     return { accessToken, refreshToken, user: { id: user.id } };
@@ -100,7 +118,7 @@ export class AuthService {
 
   async refresh(dto: RefreshDto) {
     // verify signature
-    let decoded: any;
+    let decoded: { sub?: string; jti?: string };
     try {
       decoded = this.jwt.verify(dto.refreshToken, {
         secret: this.refreshSecret,
@@ -109,29 +127,25 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    const userId = decoded?.sub as string | undefined;
-    if (!userId) throw new UnauthorizedException('Invalid refresh token');
+    const userId = decoded?.sub;
+    const jti = decoded?.jti;
+    if (!userId || !jti) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
 
     // find a matching stored token by comparing hashes
-    // (bcrypt is slow; we check all active tokens for this user – OK for portfolio)
     const tokens = await this.prisma.refreshToken.findMany({
       where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },
-      take: 10,
     });
 
     const match = await this.findMatchingToken(dto.refreshToken, tokens);
     if (!match) throw new UnauthorizedException('Refresh token not recognized');
 
-    // rotation: revoke old, issue new
-    await this.prisma.refreshToken.update({
-      where: { id: match.id },
-      data: { revokedAt: new Date() },
-    });
-
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user || user.status !== 'ACTIVE')
+    if (!user || user.status !== 'ACTIVE') {
       throw new UnauthorizedException('User invalid');
+    }
 
     const roles = await this.buildRoles(userId);
 
@@ -140,15 +154,29 @@ export class AuthService {
       email: user.email,
       roles,
     });
-    const newRefresh = this.signRefreshToken({ sub: userId });
+    const newRefresh = this.signRefreshToken({
+      sub: userId,
+      jti: randomUUID(),
+    });
 
-    const newHashedRefresh = await hashString(newRefresh);
-    await this.prisma.refreshToken.create({
-      data: {
-        userId,
-        tokenHash: newHashedRefresh,
-        expiresAt: nowPlusSeconds(this.refreshTtl),
-      },
+    const newHashedRefresh = sha256Hash(newRefresh);
+    await this.prisma.$transaction(async (tx) => {
+      const revokeResult = await tx.refreshToken.updateMany({
+        where: { id: match.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+
+      if (revokeResult.count !== 1) {
+        throw new UnauthorizedException('Refresh token already used');
+      }
+
+      await tx.refreshToken.create({
+        data: {
+          userId,
+          tokenHash: newHashedRefresh,
+          expiresAt: nowPlusSeconds(this.refreshTtl),
+        },
+      });
     });
 
     return { accessToken: newAccess, refreshToken: newRefresh };
@@ -159,7 +187,10 @@ export class AuthService {
     candidates: { id: string; tokenHash: string }[],
   ) {
     for (const t of candidates) {
-      if (await verifyHash(raw, t.tokenHash)) return t;
+      const isTokenMatched = t.tokenHash.startsWith('sha256:')
+        ? verifysha256Hash(raw, t.tokenHash)
+        : await verifyBcryptHash(raw, t.tokenHash);
+      if (isTokenMatched) return t;
     }
     return null;
   }
@@ -187,7 +218,7 @@ export class AuthService {
     let match: { id: string; userId: string; tokenHash: string } | null = null;
 
     for (const t of candidates) {
-      const ok = await verifyHash(dto.resetToken, t.tokenHash);
+      const ok = await verifyBcryptHash(dto.resetToken, t.tokenHash);
       if (ok) {
         match = { id: t.id, userId: t.userId, tokenHash: t.tokenHash };
         break;
@@ -205,7 +236,7 @@ export class AuthService {
     }
 
     // 3) Update password, mark token used, revoke refresh tokens (force logout)
-    const newHash = await hashString(dto.newPassword);
+    const newHash = await bcryptHash(dto.newPassword);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
